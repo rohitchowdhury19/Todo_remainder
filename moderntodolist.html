@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>To-Do List with Email Reminder</title>
+
+  <!-- EmailJS SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
+
+  <style>
+    /* Animated Multi-Color Gradient Background */
+    body {
+      font-family: 'Arial', sans-serif;
+      min-height: 100vh;
+      margin: 0;
+      background: linear-gradient(-45deg, #ffecd2, #fcb69f, #a1c4fd, #c2e9fb, #fbc2eb, #f8ffae);
+      background-size: 600% 600%;
+      animation: gradientmove 15s ease infinite;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    @keyframes gradientmove {
+      0% {background-position:0% 50%;}
+      50% {background-position:100% 50%;}
+      100% {background-position:0% 50%;}
+    }
+
+    .container {
+      backdrop-filter: blur(6px);
+      background: rgba(255, 255, 255, 0.40);
+      border-radius: 20px;
+      padding: 2.4rem 2rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+      max-width: 460px;
+      width: 100%;
+    }
+
+    h1 {
+      letter-spacing: 2px;
+      color: #444;
+      text-shadow: 0 4px 24px #ffecd2;
+      text-align: center;
+      margin-bottom: 1.3rem;
+    }
+
+    .input-container {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.1rem;
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+    input[type="text"], input[type="datetime-local"], input[type="email"] {
+      flex: 1 1 135px;
+      padding: 0.75rem;
+      border-radius: 8px;
+      border: none;
+      font-size: 1rem;
+      margin-bottom: 6px;
+      background: rgba(255,255,255,0.7);
+      box-sizing: border-box;
+    }
+    button {
+      padding: 0.8rem 1.2rem;
+      border-radius: 8px;
+      border: none;
+      background: linear-gradient(90deg,#a18cd1,#fbc2eb);
+      color: #333;
+      font-weight: bold;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.3s, color 0.3s;
+      flex: 0 0 100%;
+      margin-top: 8px;
+    }
+    button:hover {
+      background: linear-gradient(90deg,#fad0c4, #ffd1ff);
+      color: #7c3aed;
+    }
+    .todo {
+      background: rgba(255,255,255,0.75);
+      border-radius: 8px;
+      margin-top: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      padding: 0.8rem;
+      box-shadow: 0 5px 15px rgba(255, 236, 210, 0.18);
+      animation: appear 0.3s;
+      position: relative;
+    }
+    @keyframes appear {
+      from {transform: scale(0.97); opacity:0;}
+      to {transform: scale(1); opacity:1;}
+    }
+    .task-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+    }
+    .task-text {
+      flex: 1;
+      font-size: 1.06rem;
+      color: #252525;
+      cursor: pointer;
+      border-bottom: 1px dashed #fbc2eb;
+      min-width: 150px;
+      word-break: break-word;
+    }
+    .task-info {
+      font-size: 0.95rem;
+      color: #82357a;
+      opacity: 0.7;
+      font-style: italic;
+      letter-spacing: 0.2px;
+      min-width: 150px;
+      word-break: break-word;
+    }
+    .btn-group {
+      display: flex;
+      gap: 0.4rem;
+      flex-shrink: 0;
+    }
+    .delete, .edit, .send {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      font-size: 1rem;
+      padding: 4px 8px;
+      border-radius: 6px;
+      transition: color 0.2s, font-weight 0.2s;
+      user-select: none;
+    }
+    .delete {
+      color: #e74c3c;
+    }
+    .edit {
+      color: #00b894;
+    }
+    .send {
+      color: #2471a3; /* Blue */
+    }
+    .delete:hover {
+      color: #c0392b;
+      font-weight: bold;
+    }
+    .edit:hover {
+      color: #00897b;
+      font-weight: bold;
+    }
+    .send:hover {
+      color: #1a5276;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>To-Do List with Email Reminder</h1>
+
+  <div class="input-container">
+    <input type="text" id="task" placeholder="Add a new task..." />
+    <input type="datetime-local" id="duedate" title="Due date and time" />
+    <input type="email" id="email" placeholder="Recipient email" />
+    <button id="add">Add Task</button>
+  </div>
+
+  <div id="task-list"></div>
+</div>
+
+<script>
+  // Initialize EmailJS - Your provided User ID
+  (function(){
+    emailjs.init("JUMywAb3aCuyeG6BO");
+  })();
+
+  const input = document.getElementById('task');
+  const dateInput = document.getElementById('duedate');
+  const emailInput = document.getElementById('email');
+  const addBtn = document.getElementById('add');
+  const taskList = document.getElementById('task-list');
+
+  let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+  renderTasks();
+
+  addBtn.addEventListener('click', () => {
+    const text = input.value.trim();
+    const due = dateInput.value;
+    const email = emailInput.value.trim();
+
+    if (!text) return alert("Please enter a task!");
+    if (!due) return alert("Please select date and time!");
+    if (!email || !validateEmail(email)) return alert("Please enter a valid email address!");
+
+    tasks.push({ id: Date.now(), text, due, email });
+    localStorage.setItem('tasks', JSON.stringify(tasks));
+
+    input.value = '';
+    dateInput.value = '';
+    emailInput.value = '';
+
+    renderTasks();
+  });
+
+  // Email validation helper
+  function validateEmail(email) {
+    const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return re.test(email);
+  }
+
+  // Date formatting helper
+  function formatDateTime(dt) {
+    if (!dt) return '';
+    const d = new Date(dt);
+    if (isNaN(d.getTime())) return '';
+    const day = d.getDate().toString().padStart(2, '0');
+    const month = d.toLocaleString('default', { month: 'short' });
+    const year = d.getFullYear();
+    let hour = d.getHours();
+    const min = d.getMinutes().toString().padStart(2, '0');
+    const ampm = hour >= 12 ? 'PM' : 'AM';
+    hour = hour % 12;
+    hour = hour ? hour : 12;
+    return `${day} ${month} ${year}, ${hour}:${min} ${ampm}`;
+  }
+
+  // Send reminder email via EmailJS
+  function sendReminderEmail(task) {
+    console.log(`func reached: "${task.text}" to ${task.email}`);
+    var templateParams = {
+      name: task.email,
+      notes: task.text,
+    };
+    
+    emailjs.send('service_c3rf1dl', 'template_xsl8wj7', {
+      to_email: task.email,
+      task_text: task.text,
+      due_date: formatDateTime(task.due),
+    })
+    // emailjs.send('service_c3rf1dl', 'template_xsl8wj7', templateParams)
+
+    .then(() => {
+      alert(`Reminder email sent to ${task.email} for task: "${task.text}"`);
+    })
+    .catch((err) => {
+      console.error('EmailJS send failed:', err);
+      alert('Failed to send email, please try again later.');
+    });
+  }
+
+  function renderTasks() {
+    taskList.innerHTML = '';
+    currTasks = JSON.parse(localStorage.getItem('tasks')) || [];
+    console.log("Current Tasks:", currTasks);
+    currTasks
+      .sort((a,b) => new Date(a.due) - new Date(b.due))
+      .forEach(task => {
+        const div = document.createElement('div');
+        div.className = 'todo';
+
+        const topDiv = document.createElement('div');
+        topDiv.className = 'task-top';
+
+        // Task text span
+        const span = document.createElement('span');
+        span.className = 'task-text';
+        span.textContent = task.text;
+
+        // Group for buttons
+        const btnGroup = document.createElement('div');
+        btnGroup.className = 'btn-group';
+
+        // Edit button
+        const editBtn = document.createElement('button');
+        editBtn.className = 'edit';
+        editBtn.textContent = 'Edit';
+        editBtn.title = "Edit task text";
+        editBtn.onclick = () => {
+          if (editBtn.textContent === 'Edit') {
+            span.contentEditable = true;
+            span.focus();
+            editBtn.textContent = 'Save';
+          } else {
+            span.contentEditable = false;
+            task.text = span.textContent.trim() || task.text;
+            localStorage.setItem('tasks', JSON.stringify(tasks));
+            editBtn.textContent = 'Edit';
+            renderTasks();
+          }
+        };
+
+        // Delete button
+        const delBtn = document.createElement('button');
+        delBtn.className = 'delete';
+        delBtn.textContent = 'Delete';
+        delBtn.title = "Delete task";
+        delBtn.onclick = () => {
+          if (confirm(`Delete task "${task.text}"?`)) {
+            tasks = tasks.filter(t => t.id !== task.id);
+            localStorage.setItem('tasks', JSON.stringify(tasks));
+            renderTasks();
+          }
+        };
+
+        // Send reminder email button
+        const sendBtn = document.createElement('button');
+        sendBtn.className = 'send';
+        sendBtn.textContent = 'Send Reminder';
+        sendBtn.title = `Send reminder email to ${task.email}`;
+        sendBtn.onclick = () => {
+          console.log(`Sending reminder email for task: "${task.text}" to ${task.email}`);
+          sendReminderEmail(task);
+        };
+
+        btnGroup.append(editBtn, sendBtn, delBtn);
+
+        topDiv.append(span, btnGroup);
+
+        // Due date/time display
+        const dueDiv = document.createElement('div');
+        dueDiv.className = 'task-info';
+        dueDiv.textContent = `Due: ${formatDateTime(task.due)}`;
+
+        // Email display
+        const emailDiv = document.createElement('div');
+        emailDiv.className = 'task-info';
+        emailDiv.textContent = `Email: ${task.email}`;
+
+        div.append(topDiv, dueDiv, emailDiv);
+        taskList.appendChild(div);
+      });
+  }
+</script>
+</body>
+</html>
